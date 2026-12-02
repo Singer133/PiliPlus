@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/bili_hub/bili_hub_config.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 /// `/api/filter/batch` 返回的单条判定
