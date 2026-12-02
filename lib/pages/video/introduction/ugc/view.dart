@@ -1,3 +1,4 @@
+import 'package:PiliPlus/bili_hub/bili_hub_client.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -550,6 +551,17 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             selectStatus: false,
             semanticsLabel: '分享',
             text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
+          ),
+          // BiliHub：把当前视频提交到私有中枢的知识库（未配置时提示去设置）
+          ActionItem(
+            icon: const Icon(Icons.library_add_outlined),
+            onTap: () => BiliHubClient.ingestAndToast(
+              bvid: introController.bvid,
+              title: introController.videoDetail.value.title,
+              upName: introController.videoDetail.value.owner?.name,
+            ),
+            semanticsLabel: '入知识库',
+            text: '入库',
           ),
         ],
       ),

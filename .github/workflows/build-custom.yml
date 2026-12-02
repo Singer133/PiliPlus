@@ -1,0 +1,163 @@
+name: Build Custom (BiliHub)
+
+# 仅本 Fork 使用的出包流程，不改动上游 .github/workflows 里的任何文件。
+# 触发方式：手动 workflow_dispatch，或推送 hub-v* tag 时自动构建并发布 Release。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "发布到 GitHub Release 的 tag（如 hub-v0.1.0），留空则只上传 Artifact"
+        required: false
+        default: ""
+        type: string
+  push:
+    tags:
+      - "hub-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  android-arm64:
+    name: Android arm64 Release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: 代码迁出
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 构建 Java 环境
+        uses: actions/setup-java@v5
+        with:
+          distribution: "zulu"
+          java-version: "17"
+          cache: "gradle"
+          cache-dependency-path: |
+            android/*.gradle*
+            android/**/gradle-wrapper.properties
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: 拉取依赖
+        run: flutter pub get
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 android
+
+      - name: 写入签名（配置了 Secrets 才启用）
+        shell: bash
+        run: |
+          if [ -n "${{ secrets.SIGN_KEYSTORE_BASE64 }}" ]; then
+            echo "检测到签名 Secrets，使用正式签名"
+            echo "${{ secrets.SIGN_KEYSTORE_BASE64 }}" | base64 --decode > android/app/key.jks
+            printf "storeFile=key.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+              "${{ secrets.KEYSTORE_PASSWORD }}" "${{ secrets.KEY_ALIAS }}" "${{ secrets.KEY_PASSWORD }}" \
+              > android/key.properties
+          else
+            echo "未配置签名 Secrets，使用 debug 默认签名"
+          fi
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1 android
+
+      - name: Flutter Build Release Apk
+        run: flutter build apk --release --target-platform android-arm64 --dart-define-from-file=pili_release.json --no-pub
+
+      - name: 收集产物
+        shell: bash
+        run: |
+          mkdir -p dist
+          apk=$(find build/app/outputs/flutter-apk -maxdepth 1 -name "*.apk" | head -n1)
+          echo "build output: $apk"
+          cp "$apk" dist/app-arm64-v8a-release.apk
+
+      - name: 上传 Android 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64
+          path: dist/app-arm64-v8a-release.apk
+          if-no-files-found: error
+
+  linux-x64:
+    name: Linux x64 Release tar.gz
+    runs-on: ubuntu-latest
+    steps:
+      - name: 代码迁出
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Linux 构建依赖
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev webkit2gtk-4.1 libasound2-dev libmpv-dev elfutils
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: 拉取依赖
+        run: flutter pub get
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 Linux
+
+      - name: Flutter Build Linux
+        run: flutter build linux --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: 打包便携包
+        shell: bash
+        run: |
+          tar -zcvf piliplus-hub-linux-x64.tar.gz -C build/linux/x64/release bundle
+          ls -lh piliplus-hub-linux-x64.tar.gz
+
+      - name: 上传 Linux 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-x64
+          path: piliplus-hub-linux-x64.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: 发布 GitHub Release
+    needs: [android-arm64, linux-x64]
+    if: startsWith(github.ref, 'refs/tags/hub-v') || github.event.inputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载全部产物
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 列出产物
+        shell: bash
+        run: ls -lh dist
+
+      - name: Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          files: |
+            dist/app-arm64-v8a-release.apk
+            dist/piliplus-hub-linux-x64.tar.gz
+          generate_release_notes: true

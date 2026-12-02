@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/bili_hub/bili_hub_filter.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/search/video_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
@@ -75,6 +76,12 @@ class SearchVideoController
   @override
   List<SearchVideoItemModel>? getDataList(SearchVideoData response) {
     return response.list;
+  }
+
+  @override
+  Future<LoadingState<SearchVideoData>> customGetData() async {
+    // BiliHub 远程营销号过滤（fail-open，未开启时原样返回）
+    return BiliHubFilter.patchSearch(await super.customGetData());
   }
 
   final Rx<ArchiveFilterType> selectedType = ArchiveFilterType.totalrank.obs;

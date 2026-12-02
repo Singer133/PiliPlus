@@ -1,6 +1,8 @@
+import 'package:PiliPlus/bili_hub/bili_hub_filter.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
+import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart'
     show RefreshImplMixin;
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
@@ -27,8 +29,9 @@ class RcmdController extends CommonListController with RefreshImplMixin {
   }
 
   @override
-  Future<LoadingState> customGetData() {
-    return switch (rcmdSource) {
+  Future<LoadingState> customGetData() async {
+    final Future<LoadingState<List<BaseRcmdVideoItemModel>>> res =
+        switch (rcmdSource) {
       RcmdSource.app => VideoHttp.rcmdVideoListApp(freshIdx: page),
       // 桌面端：与官方 Windows 客户端一致，每次请求 30 条
       RcmdSource.desktop => VideoHttp.rcmdVideoList(
@@ -38,6 +41,8 @@ class RcmdController extends CommonListController with RefreshImplMixin {
       ),
       RcmdSource.web => VideoHttp.rcmdVideoList(freshIdx: page, ps: 20),
     };
+    // BiliHub 远程营销号过滤（fail-open，未开启时原样返回）
+    return BiliHubFilter.patchRcmd(await res);
   }
 
   @override

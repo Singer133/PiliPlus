@@ -1,3 +1,5 @@
+import 'package:PiliPlus/bili_hub/bili_hub_config.dart';
+import 'package:PiliPlus/bili_hub/bili_hub_settings_page.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
@@ -107,6 +109,12 @@ List<SettingsModel> get recommendSettings => [
     setKey: SettingBoxKey.applyFilterToRelatedVideos,
     defaultVal: true,
     onChanged: (value) => RecommendFilter.applyFilterToRelatedVideos = value,
+  ),
+  NormalModel(
+    title: '私有中枢（BiliHub）',
+    getSubtitle: () => BiliHubConfig.entrySubtitle,
+    leading: const Icon(Icons.dns_outlined),
+    onTap: (context, setState) => Get.to(const BiliHubSettingPage()),
   ),
 ];
 
