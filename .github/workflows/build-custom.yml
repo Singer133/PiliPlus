@@ -136,9 +136,59 @@ jobs:
           path: piliplus-hub-linux-x64.tar.gz
           if-no-files-found: error
 
+  linux-arm64:
+    name: Linux arm64 Release tar.gz
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: 代码迁出
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Linux arm64 构建依赖
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config liblzma-dev libgtk-3-dev libwebkit2gtk-4.1-dev libasound2-dev libmpv-dev elfutils
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          architecture: arm64
+          cache: true
+
+      - name: 拉取依赖
+        run: flutter pub get
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 Linux
+
+      - name: Flutter Build Linux arm64
+        run: flutter build linux --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: 打包便携包
+        shell: bash
+        run: |
+          tar -zcvf piliplus-hub-linux-arm64.tar.gz -C build/linux/arm64/release bundle
+          ls -lh piliplus-hub-linux-arm64.tar.gz
+
+      - name: 上传 Linux arm64 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64
+          path: piliplus-hub-linux-arm64.tar.gz
+          if-no-files-found: error
+
   release:
     name: 发布 GitHub Release
-    needs: [android-arm64, linux-x64]
+    needs: [android-arm64, linux-x64, linux-arm64]
     if: startsWith(github.ref, 'refs/tags/hub-v') || github.event.inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
@@ -160,4 +210,5 @@ jobs:
           files: |
             dist/app-arm64-v8a-release.apk
             dist/piliplus-hub-linux-x64.tar.gz
+            dist/piliplus-hub-linux-arm64.tar.gz
           generate_release_notes: true
