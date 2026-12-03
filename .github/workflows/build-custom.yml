@@ -189,9 +189,54 @@ jobs:
           path: piliplus-hub-linux-arm64.tar.gz
           if-no-files-found: error
 
+  windows-x64:
+    name: Windows x64 Release zip
+    runs-on: windows-latest
+    steps:
+      - name: 代码迁出
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: 拉取依赖
+        run: flutter pub get
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 windows
+
+      - name: Flutter Build Windows x64
+        run: flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: 打包便携包
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/PiliPlus-Hub | Out-Null
+          Copy-Item -Recurse -Force build/windows/x64/runner/Release/* dist/PiliPlus-Hub/
+          Compress-Archive -Path dist/PiliPlus-Hub -DestinationPath piliplus-hub-windows-x64.zip -Force
+          Get-Item piliplus-hub-windows-x64.zip
+
+      - name: 上传 Windows 产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: piliplus-hub-windows-x64.zip
+          if-no-files-found: error
+
   release:
     name: 发布 GitHub Release
-    needs: [android-arm64, linux-x64, linux-arm64]
+    needs: [android-arm64, linux-x64, linux-arm64, windows-x64]
     if: startsWith(github.ref, 'refs/tags/hub-v') || github.event.inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
@@ -214,4 +259,5 @@ jobs:
             dist/app-arm64-v8a-release.apk
             dist/piliplus-hub-linux-x64.tar.gz
             dist/piliplus-hub-linux-arm64.tar.gz
+            dist/piliplus-hub-windows-x64.zip
           generate_release_notes: true
